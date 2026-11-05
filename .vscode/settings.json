@@ -1,0 +1,7 @@
+{
+  "cmake.useCMakePresets": "always",
+  "cmake.configureOnOpen": true,
+  "cmake.buildDirectory": "${sourceDir}/build/${presetName}",
+  "cmake.defaultConfigurePreset": "debug",
+  "cmake.defaultBuildPreset": "debug"
+}
