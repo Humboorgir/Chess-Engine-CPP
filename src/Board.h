@@ -33,6 +33,7 @@ private:
     std::array<std::array<Piece, 8>, 8> pieces_{};
     std::optional<Square> selected_;
     std::optional<Square> dragged_;
+    std::vector<Square> legalMoveHighlights_;
     sf::Vector2f dragPosition_;
     bool dragging_ = false;
     bool whiteTurn_ = true;
@@ -42,6 +43,9 @@ private:
     bool isInside(const Square& square) const;
     bool isPathClear(const Square& from, const Square& to) const;
     bool isLegalMove(const Move& move) const;
+    bool isSquareHighlighted(const Square& square) const;
     void makeMove(const Move& move);
+    void updateLegalMoveHighlights(const Square& from);
+    void resetLegalMoveHighlights();
     void resetToStartingPosition();
 };

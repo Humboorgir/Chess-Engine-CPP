@@ -3,6 +3,7 @@
 #include <cctype>
 #include <cmath>
 #include <string>
+#include <iostream>
 
 bool Square::operator==(const Square& other) const {
     return file == other.file && rank == other.rank;
@@ -139,6 +140,7 @@ void Board::handleMousePressed(const sf::Vector2i& mousePosition, int squareSize
             static_cast<float>(mousePosition.y)
         );
         dragging_ = true;
+        updateLegalMoveHighlights(square);
     }
 }
 
@@ -148,6 +150,17 @@ void Board::handleMouseMoved(const sf::Vector2i& mousePosition) {
             static_cast<float>(mousePosition.x),
             static_cast<float>(mousePosition.y)
         );
+    }
+}
+
+void Board::updateLegalMoveHighlights(const Square& from) {
+        for (int rank = 0; rank < 8; ++rank) {
+        for (int file = 0; file < 8; ++file) {
+            Square to{file, rank};
+            Move move{from, to};
+            bool isThisMoveLegal = isLegalMove(move);
+            if(isThisMoveLegal) legalMoveHighlights_.push_back(to);
+        }
     }
 }
 
@@ -172,6 +185,14 @@ void Board::handleMouseReleased(const sf::Vector2i& mousePosition, int squareSiz
 
 const std::optional<Square>& Board::selectedSquare() const {
     return selected_;
+}
+
+bool Board::isSquareHighlighted(const Square& square) const {
+                for(const Square& highlight : legalMoveHighlights_) {
+                    if(highlight == square) return true;  
+                };
+
+                return false;
 }
 
 void Board::draw(sf::RenderWindow& window, int squareSize) {
@@ -206,9 +227,10 @@ void Board::draw(sf::RenderWindow& window, int squareSize) {
                 ? sf::Color(238, 238, 210)
                 : sf::Color(118, 150, 86));
 
-            if (selected_ && selected_->file == file && selected_->rank == rank) {
+            if ((selected_ && selected_->file == file && selected_->rank == rank) || isSquareHighlighted(Square{file,rank})) {
                 square.setFillColor(sf::Color(246, 246, 130));
             }
+  
 
             window.draw(square);
 
