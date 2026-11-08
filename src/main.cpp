@@ -4,13 +4,13 @@
 
 int main() {
     constexpr int squareSize = 100;
-    constexpr int boardSize = squareSize * 8;
+    constexpr int boardHeight = squareSize * 8;
+    constexpr int evalBarWidth = 36.f;
+    constexpr int boardWidth = squareSize * 8 + evalBarWidth;
 
-    sf::RenderWindow window(
-        sf::VideoMode(boardSize, boardSize),
-        "Chess Board",
-        sf::Style::Titlebar | sf::Style::Close
-    );
+    sf::RenderWindow window(sf::VideoMode(boardWidth, boardHeight),
+                            "Chess Board",
+                            sf::Style::Titlebar | sf::Style::Close);
     window.setFramerateLimit(60);
 
     Board board;
@@ -22,20 +22,12 @@ int main() {
                 window.close();
             } else if (event.type == sf::Event::MouseButtonPressed &&
                        event.mouseButton.button == sf::Mouse::Left) {
-                board.handleMousePressed(
-                    sf::Mouse::getPosition(window),
-                    squareSize
-                );
+                board.handleMousePressed(sf::Mouse::getPosition(window), squareSize);
             } else if (event.type == sf::Event::MouseButtonReleased &&
                        event.mouseButton.button == sf::Mouse::Left) {
-                board.handleMouseReleased(
-                    sf::Mouse::getPosition(window),
-                    squareSize
-                );
+                board.handleMouseReleased(sf::Mouse::getPosition(window), squareSize);
             } else if (event.type == sf::Event::MouseMoved) {
-                board.handleMouseMoved(
-                    sf::Mouse::getPosition(window)
-                );
+                board.handleMouseMoved(sf::Mouse::getPosition(window));
             }
         }
 

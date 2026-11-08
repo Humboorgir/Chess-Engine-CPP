@@ -31,7 +31,6 @@ class Board {
     using Piece = char;
     using Position = std::array<std::array<Piece, 8>, 8>;
     Position pieces_{};
-    int evaluate(Position pieces_) {}
 
    private:
     std::optional<Square> selected_;

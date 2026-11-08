@@ -4,10 +4,8 @@
 
 class Engine {
    public:
+    static int evaluate(const Board::Position& position);
     Move minimax(std::array<std::array<Board::Piece, 8>, 8> position,
                  int depth,
-                 bool maximizingPlayer) {
-        if (depth == 0)
-            return Move{Square{0, 1}, Square{2, 3}};
-    };
+                 bool maximizingPlayer);
 };

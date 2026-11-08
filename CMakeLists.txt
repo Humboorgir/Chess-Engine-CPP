@@ -15,6 +15,7 @@ FetchContent_MakeAvailable(SFML)
 add_executable(chess_board
     src/main.cpp
     src/Board.cpp
+    src/Engine.cpp
 )
 
 target_include_directories(chess_board PRIVATE src)

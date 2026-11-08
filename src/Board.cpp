@@ -4,6 +4,8 @@
 #include <cmath>
 #include <string>
 
+#include "Engine.h"
+
 bool Square::operator==(const Square& other) const {
     return file == other.file && rank == other.rank;
 }
@@ -343,6 +345,36 @@ void Board::draw(sf::RenderWindow& window, int squareSize) {
             }
         }
     }
+
+    // Drawing evaluation bar
+    int evaluation = Engine::evaluate(pieces_);
+    float barHeight = static_cast<float>(squareSize * 8);
+    float barX = static_cast<float>(squareSize * 8 + 5.f);
+    float barY = 0.f;
+    float actualBarWidth = 36.f;
+
+    float normalized = static_cast<float>(std::clamp(evaluation, -1000, 1000)) / 1000.f;
+
+    float whiteHeight = barHeight * (0.5f + normalized / 2.f);
+    float blackHeight = barHeight - whiteHeight;
+
+    // black part
+    sf::RectangleShape blackBar(sf::Vector2f(actualBarWidth, blackHeight));
+    blackBar.setPosition(barX, barY);
+    blackBar.setFillColor(sf::Color(35, 35, 35));
+    window.draw(blackBar);
+
+    // white part
+    sf::RectangleShape whiteBar(sf::Vector2f(actualBarWidth, whiteHeight));
+    whiteBar.setPosition(barX, barY + blackHeight);
+    whiteBar.setFillColor(sf::Color(235, 235, 235));
+    window.draw(whiteBar);
+
+    // center marker
+    sf::RectangleShape centerLine(sf::Vector2f(actualBarWidth, 2.f));
+    centerLine.setPosition(barX, barY + barHeight / 2.f - 1.f);
+    centerLine.setFillColor(sf::Color(120, 120, 120));
+    window.draw(centerLine);
 
     bool whiteKingInCheck = isKingInCheck(true);
     bool blackKingInCheck = isKingInCheck(false);
