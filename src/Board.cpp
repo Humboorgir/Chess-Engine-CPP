@@ -300,6 +300,33 @@ bool Board::isKingInCheck(bool white) const {
     return false;
 }
 
+// TODO (IMPORTANT / HAS PRIORITY) optimize the code below. instead of brute-forcing use a
+// better method.
+bool Board::isCheckMate(bool isWhiteTurn) const {
+    if (!isKingInCheck(isWhiteTurn))
+        return false;
+
+    for (int fromRank = 0; fromRank < 8; ++fromRank) {
+        for (int fromFile = 0; fromFile < 8; ++fromFile) {
+            char piece = pieces_[fromRank][fromFile];
+
+            if (piece == '\0' || isWhitePiece(piece) != isWhiteTurn)
+                continue;
+
+            for (int toRank = 0; toRank < 8; ++toRank) {
+                for (int toFile = 0; toFile < 8; ++toFile) {
+                    Move move{Square{fromFile, fromRank}, Square{toFile, toRank}};
+
+                    if (isLegalMove(move))
+                        return false;
+                }
+            }
+        }
+    }
+
+    return true;
+}
+
 void Board::draw(sf::RenderWindow& window, int squareSize) {
     static sf::Font font;
     static bool fontLoaded = false;
@@ -320,33 +347,8 @@ void Board::draw(sf::RenderWindow& window, int squareSize) {
     bool whiteKingInCheck = isKingInCheck(true);
     bool blackKingInCheck = isKingInCheck(false);
 
-    bool sideInCheck = whiteTurn_ ? whiteKingInCheck : blackKingInCheck;
-    bool anyLegalMove = false;
+    bool checkMate = isCheckMate(whiteTurn_);
 
-    if (sideInCheck) {
-        for (int fromRank = 0; fromRank < 8 && !anyLegalMove; ++fromRank) {
-            for (int fromFile = 0; fromFile < 8 && !anyLegalMove; ++fromFile) {
-                char piece = pieces_[fromRank][fromFile];
-
-                if (piece == '\0' || isWhitePiece(piece) != whiteTurn_)
-                    continue;
-
-                for (int toRank = 0; toRank < 8 && !anyLegalMove; ++toRank) {
-                    for (int toFile = 0; toFile < 8; ++toFile) {
-                        Move move{Square{fromFile, fromRank}, Square{toFile, toRank}};
-
-                        if (isLegalMove(move))
-                            anyLegalMove = true;
-                    }
-                }
-            }
-        }
-    }
-
-    bool isCheckMate = sideInCheck && !anyLegalMove;
-
-    // TODO (IMPORTANT / HAS PRIORITY) optimize the code below. instead of brute-forcing use a
-    // better method.
     for (int rank = 0; rank < 8; ++rank) {
         for (int file = 0; file < 8; ++file) {
             sf::RectangleShape square(
@@ -418,7 +420,7 @@ void Board::draw(sf::RenderWindow& window, int squareSize) {
             window.draw(text);
         }
     }
-    if (isCheckMate) {
+    if (checkMate) {
         const sf::Vector2u windowSize = window.getSize();
         const sf::Vector2f center{(windowSize.x) / 2.f, (windowSize.y) / 2.f};
         const sf::Vector2f boxSize{400.f, 200.f};

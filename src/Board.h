@@ -49,6 +49,7 @@ class Board {
     bool isSquareHighlighted(const Square& square) const;
     bool isSquareAttacked(const Square& square, bool byWhite) const;
     bool isKingInCheck(bool white) const;
+    bool isCheckMate(bool isWhiteTurn) const;
     void makeMove(const Move& move);
     void updateLegalMoveHighlights(const Square& from);
     void resetLegalMoveHighlights();
