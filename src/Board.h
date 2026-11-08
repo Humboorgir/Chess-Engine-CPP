@@ -3,6 +3,7 @@
 #include <array>
 #include <optional>
 #include <string>
+#include <vector>
 #include <SFML/Graphics.hpp>
 
 struct Square {
@@ -44,6 +45,8 @@ private:
     bool isPathClear(const Square& from, const Square& to) const;
     bool isLegalMove(const Move& move) const;
     bool isSquareHighlighted(const Square& square) const;
+    bool isSquareAttacked(const Square& square, bool byWhite) const;
+    bool isKingInCheck(bool white) const;
     void makeMove(const Move& move);
     void updateLegalMoveHighlights(const Square& from);
     void resetLegalMoveHighlights();

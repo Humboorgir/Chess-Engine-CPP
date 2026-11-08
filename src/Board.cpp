@@ -3,7 +3,6 @@
 #include <cctype>
 #include <cmath>
 #include <string>
-#include <iostream>
 
 bool Square::operator==(const Square& other) const {
     return file == other.file && rank == other.rank;
@@ -27,19 +26,32 @@ char Board::pieceAt(const Square& square) const {
 
 static wchar_t pieceGlyph(char piece) {
     switch (piece) {
-        case 'K': return L'\u265A';
-        case 'Q': return L'\u265B';
-        case 'R': return L'\u265C';
-        case 'B': return L'\u265D';
-        case 'N': return L'\u265E';
-        case 'P': return L'\u265F';
-        case 'k': return L'\u265A';
-        case 'q': return L'\u265B';
-        case 'r': return L'\u265C';
-        case 'b': return L'\u265D';
-        case 'n': return L'\u265E';
-        case 'p': return L'\u265F';
-        default: return L'\0';
+        case 'K':
+            return L'\u265A';
+        case 'Q':
+            return L'\u265B';
+        case 'R':
+            return L'\u265C';
+        case 'B':
+            return L'\u265D';
+        case 'N':
+            return L'\u265E';
+        case 'P':
+            return L'\u265F';
+        case 'k':
+            return L'\u265A';
+        case 'q':
+            return L'\u265B';
+        case 'r':
+            return L'\u265C';
+        case 'b':
+            return L'\u265D';
+        case 'n':
+            return L'\u265E';
+        case 'p':
+            return L'\u265F';
+        default:
+            return L'\0';
     }
 }
 
@@ -80,65 +92,93 @@ bool Board::isLegalMove(const Move& move) const {
     if (target != '\0' && isWhitePiece(piece) == isWhitePiece(target)) {
         return false;
     }
+    // TODO: Removing the stars causes errors, investigate this (prob a CPP
+    // subject I need to study ) Can't take king
+    if (target == *"k" || target == *"K")
+        return false;
 
     int fileDistance = std::abs(move.to.file - move.from.file);
     int rankDistance = std::abs(move.to.rank - move.from.rank);
     char type = static_cast<char>(std::toupper(static_cast<unsigned char>(piece)));
 
+    // Does this specific move, follow the pieces movement rules?
+    bool followsMovementRules = false;
     switch (type) {
         case 'P': {
             int direction = isWhitePiece(piece) ? -1 : 1;
             int startRank = isWhitePiece(piece) ? 6 : 1;
             if (move.to.file == move.from.file && target == '\0') {
-                if (move.to.rank == move.from.rank + direction) return true;
-                if (move.from.rank == startRank &&
-                    move.to.rank == move.from.rank + 2 * direction &&
-                    isPathClear(move.from, move.to)) return true;
+                if (move.to.rank == move.from.rank + direction)
+                    followsMovementRules = true;
+                else if (move.from.rank == startRank &&
+                         move.to.rank == move.from.rank + 2 * direction &&
+                         isPathClear(move.from, move.to))
+                    followsMovementRules = true;
+            } else {
+                followsMovementRules = fileDistance == 1 &&
+                                       move.to.rank == move.from.rank + direction && target != '\0';
             }
-            return fileDistance == 1 && move.to.rank == move.from.rank + direction && target != '\0';
+            break;
         }
         case 'N':
-            return (fileDistance == 1 && rankDistance == 2) ||
-                   (fileDistance == 2 && rankDistance == 1);
+            followsMovementRules = (fileDistance == 1 && rankDistance == 2) ||
+                                   (fileDistance == 2 && rankDistance == 1);
+            break;
         case 'B':
-            return fileDistance == rankDistance && isPathClear(move.from, move.to);
+            followsMovementRules = fileDistance == rankDistance && isPathClear(move.from, move.to);
+            break;
         case 'R':
-            return ((fileDistance == 0) != (rankDistance == 0)) && isPathClear(move.from, move.to);
+            followsMovementRules =
+                ((fileDistance == 0) != (rankDistance == 0)) && isPathClear(move.from, move.to);
+            break;
         case 'Q':
-            return (fileDistance == rankDistance || fileDistance == 0 || rankDistance == 0) &&
-                   isPathClear(move.from, move.to);
+            followsMovementRules =
+                (fileDistance == rankDistance || fileDistance == 0 || rankDistance == 0) &&
+                isPathClear(move.from, move.to);
+            break;
         case 'K':
-            return fileDistance <= 1 && rankDistance <= 1;
+            followsMovementRules = fileDistance <= 1 && rankDistance <= 1;
+            break;
         default:
             return false;
     }
+
+    if (!followsMovementRules)
+        return false;
+
+    // Simulate making a move, after the move's been made, your king cannot be in check.
+    // Suppose your king is in check, making a move MUST protect the king and undo the check
+    // Suppose your king is NOT in check, making a move CANNOT put your king inside check.
+    bool movingWhite = isWhitePiece(piece);
+    Board boardAfterMove = *this;
+    boardAfterMove.makeMove(move);
+    return !boardAfterMove.isKingInCheck(movingWhite);
 }
 
 void Board::makeMove(const Move& move) {
+    resetLegalMoveHighlights();
     char piece = pieces_[move.from.rank][move.from.file];
     pieces_[move.from.rank][move.from.file] = '\0';
     pieces_[move.to.rank][move.to.file] = piece;
 
-    if (piece == 'P' && move.to.rank == 0) pieces_[move.to.rank][move.to.file] = 'Q';
-    if (piece == 'p' && move.to.rank == 7) pieces_[move.to.rank][move.to.file] = 'q';
+    if (piece == 'P' && move.to.rank == 0)
+        pieces_[move.to.rank][move.to.file] = 'Q';
+    if (piece == 'p' && move.to.rank == 7)
+        pieces_[move.to.rank][move.to.file] = 'q';
     whiteTurn_ = !whiteTurn_;
 }
 
 void Board::handleMousePressed(const sf::Vector2i& mousePosition, int squareSize) {
-    Square square{
-        mousePosition.x / squareSize,
-        mousePosition.y / squareSize
-    };
-    if (!isInside(square)) return;
+    Square square{mousePosition.x / squareSize, mousePosition.y / squareSize};
+    if (!isInside(square))
+        return;
 
     char piece = pieceAt(square);
     if (piece != '\0' && isWhitePiece(piece) == whiteTurn_) {
         selected_ = square;
         dragged_ = square;
-        dragPosition_ = sf::Vector2f(
-            static_cast<float>(mousePosition.x),
-            static_cast<float>(mousePosition.y)
-        );
+        dragPosition_ =
+            sf::Vector2f(static_cast<float>(mousePosition.x), static_cast<float>(mousePosition.y));
         dragging_ = true;
         updateLegalMoveHighlights(square);
     }
@@ -146,31 +186,33 @@ void Board::handleMousePressed(const sf::Vector2i& mousePosition, int squareSize
 
 void Board::handleMouseMoved(const sf::Vector2i& mousePosition) {
     if (dragging_) {
-        dragPosition_ = sf::Vector2f(
-            static_cast<float>(mousePosition.x),
-            static_cast<float>(mousePosition.y)
-        );
+        dragPosition_ =
+            sf::Vector2f(static_cast<float>(mousePosition.x), static_cast<float>(mousePosition.y));
     }
 }
 
 void Board::updateLegalMoveHighlights(const Square& from) {
-        for (int rank = 0; rank < 8; ++rank) {
+    resetLegalMoveHighlights();
+    for (int rank = 0; rank < 8; ++rank) {
         for (int file = 0; file < 8; ++file) {
             Square to{file, rank};
             Move move{from, to};
             bool isThisMoveLegal = isLegalMove(move);
-            if(isThisMoveLegal) legalMoveHighlights_.push_back(to);
+            if (isThisMoveLegal)
+                legalMoveHighlights_.push_back(to);
         }
     }
 }
 
-void Board::handleMouseReleased(const sf::Vector2i& mousePosition, int squareSize) {
-    if (!dragging_) return;
+void Board::resetLegalMoveHighlights() {
+    legalMoveHighlights_.clear();
+}
 
-    Square target{
-        mousePosition.x / squareSize,
-        mousePosition.y / squareSize
-    };
+void Board::handleMouseReleased(const sf::Vector2i& mousePosition, int squareSize) {
+    if (!dragging_)
+        return;
+
+    Square target{mousePosition.x / squareSize, mousePosition.y / squareSize};
     if (isInside(target) && dragged_) {
         Move move{*dragged_, target};
         if (isLegalMove(move)) {
@@ -188,24 +230,85 @@ const std::optional<Square>& Board::selectedSquare() const {
 }
 
 bool Board::isSquareHighlighted(const Square& square) const {
-                for(const Square& highlight : legalMoveHighlights_) {
-                    if(highlight == square) return true;  
-                };
+    for (const Square& highlight : legalMoveHighlights_) {
+        if (highlight == square)
+            return true;
+    };
 
-                return false;
+    return false;
+}
+
+bool Board::isSquareAttacked(const Square& square, bool byWhite) const {
+    for (int rank = 0; rank < 8; ++rank) {
+        for (int file = 0; file < 8; ++file) {
+            char piece = pieces_[rank][file];
+            if (piece == '\0' || isWhitePiece(piece) != byWhite)
+                continue;
+
+            Square from{file, rank};
+            int fileDistance = std::abs(square.file - from.file);
+            int rankDistance = std::abs(square.rank - from.rank);
+            char type = static_cast<char>(std::toupper(static_cast<unsigned char>(piece)));
+
+            switch (type) {
+                case 'P': {
+                    int direction = byWhite ? -1 : 1;
+                    if (fileDistance == 1 && square.rank == from.rank + direction)
+                        return true;
+                    break;
+                }
+                case 'N':
+                    if ((fileDistance == 1 && rankDistance == 2) ||
+                        (fileDistance == 2 && rankDistance == 1))
+                        return true;
+                    break;
+                case 'B':
+                    if (fileDistance == rankDistance && fileDistance > 0 &&
+                        isPathClear(from, square))
+                        return true;
+                    break;
+                case 'R':
+                    if (((fileDistance == 0) != (rankDistance == 0)) && isPathClear(from, square))
+                        return true;
+                    break;
+                case 'Q':
+                    if ((fileDistance == rankDistance || fileDistance == 0 || rankDistance == 0) &&
+                        (fileDistance > 0 || rankDistance > 0) && isPathClear(from, square))
+                        return true;
+                    break;
+                case 'K':
+                    if ((fileDistance > 0 || rankDistance > 0) && fileDistance <= 1 &&
+                        rankDistance <= 1)
+                        return true;
+                    break;
+            }
+        }
+    }
+
+    return false;
+}
+
+bool Board::isKingInCheck(bool white) const {
+    char king = white ? 'K' : 'k';
+    for (int rank = 0; rank < 8; ++rank) {
+        for (int file = 0; file < 8; ++file) {
+            if (pieces_[rank][file] == king)
+                return isSquareAttacked(Square{file, rank}, !white);
+        }
+    }
+
+    return false;
 }
 
 void Board::draw(sf::RenderWindow& window, int squareSize) {
     static sf::Font font;
     static bool fontLoaded = false;
     if (!fontLoaded) {
-        const char* fontPaths[] = {
-            "C:/Windows/Fonts/seguisym.ttf",
-            "C:/Windows/Fonts/segoeui.ttf",
-            "C:/Windows/Fonts/arial.ttf",
-            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-            "/Library/Fonts/Arial.ttf"
-        };
+        const char* fontPaths[] = {"C:/Windows/Fonts/seguisym.ttf",
+                                   "C:/Windows/Fonts/segoeui.ttf",
+                                   "C:/Windows/Fonts/arial.ttf",
+                                   "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+                                   "/Library/Fonts/Arial.ttf"};
         for (const char* path : fontPaths) {
             if (font.loadFromFile(path)) {
                 fontLoaded = true;
@@ -214,29 +317,63 @@ void Board::draw(sf::RenderWindow& window, int squareSize) {
         }
     }
 
+    bool whiteKingInCheck = isKingInCheck(true);
+    bool blackKingInCheck = isKingInCheck(false);
+
+    bool isCheckMate = false;
+
+    // TODO (IMPORTANT / HAS PRIORITY) optimize the code below. instead of brute-forcing use a
+    // better method.
     for (int rank = 0; rank < 8; ++rank) {
         for (int file = 0; file < 8; ++file) {
-            sf::RectangleShape square(
-                sf::Vector2f(static_cast<float>(squareSize), static_cast<float>(squareSize))
-            );
-            square.setPosition(
-                static_cast<float>(file * squareSize),
-                static_cast<float>(rank * squareSize)
-            );
-            square.setFillColor((rank + file) % 2 == 0
-                ? sf::Color(238, 238, 210)
-                : sf::Color(118, 150, 86));
-
-            if ((selected_ && selected_->file == file && selected_->rank == rank) || isSquareHighlighted(Square{file,rank})) {
-                square.setFillColor(sf::Color(246, 246, 130));
+            if ((whiteTurn_ && whiteKingInCheck) || (!whiteTurn_ && blackKingInCheck)) {
+                // TODO: Create a helper function for hasAnyLegalMove
+                bool anyLegalMoves = false;
+                for (int rank2 = 0; rank2 < 8; ++rank2) {
+                    for (int file2 = 0; file2 < 8; ++file2) {
+                        char piece = pieceAt(Square{rank, file});
+                        if (isWhitePiece(piece) != whiteTurn_)
+                            continue;
+                        bool isMoveLegal =
+                            isLegalMove(Move{Square{rank, file}, Square{rank2, file2}});
+                        if (isMoveLegal)
+                            anyLegalMoves = true;
+                    }
+                }
+                if (!anyLegalMoves)
+                    isCheckMate = true;
             }
-  
+
+            sf::RectangleShape square(
+                sf::Vector2f(static_cast<float>(squareSize), static_cast<float>(squareSize)));
+            square.setPosition(static_cast<float>(file * squareSize),
+                               static_cast<float>(rank * squareSize));
+            square.setFillColor((rank + file) % 2 == 0 ? sf::Color(238, 238, 210)
+                                                       : sf::Color(118, 150, 86));
+            char piece = pieces_[rank][file];
+            if ((piece == 'K' && whiteKingInCheck) || (piece == 'k' && blackKingInCheck))
+                square.setFillColor(sf::Color(246, 246, 130));
+
+            if ((selected_ && selected_->file == file && selected_->rank == rank))
+                square.setFillColor(sf::Color(246, 246, 130));
 
             window.draw(square);
+            // Displaying legal moves
+            if (isSquareHighlighted(Square{file, rank})) {
+                sf::CircleShape dot(squareSize * 13 / 100);
+                sf::FloatRect bounds = dot.getLocalBounds();
+                dot.setOrigin(bounds.left + bounds.width / 2.f, bounds.top + bounds.height / 2.f);
+                dot.setPosition(file * squareSize + squareSize / 2.f,
+                                rank * squareSize + squareSize / 2.f);
+                //  TODO: change color
+                dot.setFillColor((rank + file) % 2 == 0 ? sf::Color(140, 140, 140)
+                                                        : sf::Color(90, 90, 90));
+                window.draw(dot);
+            }
 
-            if (dragged_ && *dragged_ == Square{file, rank} && dragging_) continue;
+            if (dragged_ && *dragged_ == Square{file, rank} && dragging_)
+                continue;
 
-            char piece = pieces_[rank][file];
             if (piece != '\0' && fontLoaded) {
                 sf::Text text;
                 text.setFont(font);
@@ -249,8 +386,7 @@ void Board::draw(sf::RenderWindow& window, int squareSize) {
                     text.setOutlineThickness(3.f);
                 }
                 sf::FloatRect bounds = text.getLocalBounds();
-                text.setOrigin(bounds.left + bounds.width / 2.f,
-                               bounds.top + bounds.height / 2.f);
+                text.setOrigin(bounds.left + bounds.width / 2.f, bounds.top + bounds.height / 2.f);
                 text.setPosition(file * squareSize + squareSize / 2.f,
                                  rank * squareSize + squareSize / 2.f);
                 window.draw(text);
@@ -272,10 +408,34 @@ void Board::draw(sf::RenderWindow& window, int squareSize) {
                 text.setOutlineThickness(3.f);
             }
             sf::FloatRect bounds = text.getLocalBounds();
-            text.setOrigin(bounds.left + bounds.width / 2.f,
-                           bounds.top + bounds.height / 2.f);
+            text.setOrigin(bounds.left + bounds.width / 2.f, bounds.top + bounds.height / 2.f);
             text.setPosition(dragPosition_);
             window.draw(text);
         }
+    }
+    if (isCheckMate) {
+        const sf::Vector2u windowSize = window.getSize();
+        const sf::Vector2f center{(windowSize.x) / 2.f, (windowSize.y) / 2.f};
+        const sf::Vector2f boxSize{400.f, 200.f};
+
+        sf::RectangleShape gameOverScreen(boxSize);
+        gameOverScreen.setOrigin(boxSize.x / 2.f, boxSize.y / 2.f);
+        gameOverScreen.setPosition(center);
+        gameOverScreen.setFillColor(sf::Color::White);
+
+        sf::Text checkMateMessage;
+        checkMateMessage.setFont(font);
+        checkMateMessage.setString("Game Over! " +
+                                   std::string(whiteKingInCheck ? "Black won." : "White won."));
+        checkMateMessage.setCharacterSize(36);
+        checkMateMessage.setFillColor(sf::Color(34, 34, 34));
+
+        const sf::FloatRect textBounds = checkMateMessage.getLocalBounds();
+        checkMateMessage.setOrigin(textBounds.left + textBounds.width / 2.f,
+                                   textBounds.top + textBounds.height / 2.f);
+        checkMateMessage.setPosition(center);
+
+        window.draw(gameOverScreen);
+        window.draw(checkMateMessage);
     }
 }
