@@ -1,0 +1,26 @@
+BasedOnStyle: Google
+
+# Indentation
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+
+# Line length
+ColumnLimit: 100
+
+# Braces
+BreakBeforeBraces: Attach
+BraceWrapping:
+  AfterControlStatement: Never
+
+# Spacing
+SpaceBeforeParens: ControlStatements
+SpacesInParentheses: false
+
+# Short statements
+AllowShortFunctionsOnASingleLine: Empty
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+BinPackInitializerExpressions: false
+BinPackArguments: false
+BinPackParameters: false
