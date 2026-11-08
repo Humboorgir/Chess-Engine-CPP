@@ -320,30 +320,35 @@ void Board::draw(sf::RenderWindow& window, int squareSize) {
     bool whiteKingInCheck = isKingInCheck(true);
     bool blackKingInCheck = isKingInCheck(false);
 
-    bool isCheckMate = false;
+    bool sideInCheck = whiteTurn_ ? whiteKingInCheck : blackKingInCheck;
+    bool anyLegalMove = false;
+
+    if (sideInCheck) {
+        for (int fromRank = 0; fromRank < 8 && !anyLegalMove; ++fromRank) {
+            for (int fromFile = 0; fromFile < 8 && !anyLegalMove; ++fromFile) {
+                char piece = pieces_[fromRank][fromFile];
+
+                if (piece == '\0' || isWhitePiece(piece) != whiteTurn_)
+                    continue;
+
+                for (int toRank = 0; toRank < 8 && !anyLegalMove; ++toRank) {
+                    for (int toFile = 0; toFile < 8; ++toFile) {
+                        Move move{Square{fromFile, fromRank}, Square{toFile, toRank}};
+
+                        if (isLegalMove(move))
+                            anyLegalMove = true;
+                    }
+                }
+            }
+        }
+    }
+
+    bool isCheckMate = sideInCheck && !anyLegalMove;
 
     // TODO (IMPORTANT / HAS PRIORITY) optimize the code below. instead of brute-forcing use a
     // better method.
     for (int rank = 0; rank < 8; ++rank) {
         for (int file = 0; file < 8; ++file) {
-            if ((whiteTurn_ && whiteKingInCheck) || (!whiteTurn_ && blackKingInCheck)) {
-                // TODO: Create a helper function for hasAnyLegalMove
-                bool anyLegalMoves = false;
-                for (int rank2 = 0; rank2 < 8; ++rank2) {
-                    for (int file2 = 0; file2 < 8; ++file2) {
-                        char piece = pieceAt(Square{rank, file});
-                        if (isWhitePiece(piece) != whiteTurn_)
-                            continue;
-                        bool isMoveLegal =
-                            isLegalMove(Move{Square{rank, file}, Square{rank2, file2}});
-                        if (isMoveLegal)
-                            anyLegalMoves = true;
-                    }
-                }
-                if (!anyLegalMoves)
-                    isCheckMate = true;
-            }
-
             sf::RectangleShape square(
                 sf::Vector2f(static_cast<float>(squareSize), static_cast<float>(squareSize)));
             square.setPosition(static_cast<float>(file * squareSize),

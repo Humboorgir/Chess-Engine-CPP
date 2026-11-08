@@ -1,10 +1,10 @@
 #pragma once
 
+#include <SFML/Graphics.hpp>
 #include <array>
 #include <optional>
 #include <string>
 #include <vector>
-#include <SFML/Graphics.hpp>
 
 struct Square {
     int file = 0;
@@ -19,7 +19,7 @@ struct Move {
 };
 
 class Board {
-public:
+   public:
     Board();
 
     void handleMousePressed(const sf::Vector2i& mousePosition, int squareSize);
@@ -28,10 +28,12 @@ public:
     void draw(sf::RenderWindow& window, int squareSize);
 
     const std::optional<Square>& selectedSquare() const;
-
-private:
     using Piece = char;
-    std::array<std::array<Piece, 8>, 8> pieces_{};
+    using Position = std::array<std::array<Piece, 8>, 8>;
+    Position pieces_{};
+    int evaluate(Position pieces_) {}
+
+   private:
     std::optional<Square> selected_;
     std::optional<Square> dragged_;
     std::vector<Square> legalMoveHighlights_;
