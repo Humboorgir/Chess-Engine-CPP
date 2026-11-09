@@ -2,6 +2,7 @@
 
 #include <cctype>
 #include <cmath>
+#include <iostream>
 #include <string>
 
 #include "Engine.h"
@@ -156,6 +157,31 @@ bool Board::isLegalMove(const Move& move) const {
     boardAfterMove.makeMove(move);
     return !boardAfterMove.isKingInCheck(movingWhite);
 }
+
+std::vector<Move> Board::getAllLegalMoves() const {
+    std::vector<Move> allLegalMoves{};
+    for (int fromRank = 0; fromRank < 8; fromRank++) {
+        for (int fromFile = 0; fromFile < 8; fromFile++) {
+            char piece = pieces_[fromRank][fromFile];
+            if (piece == '\0' || isWhitePiece(piece) != whiteTurn_)
+                continue;
+
+            for (int toRank = 0; toRank < 8; toRank++) {
+                for (int toFile = 0; toFile < 8; toFile++) {
+                    Move move{Square{fromRank, fromFile}, Square{toRank, toFile}};
+                    if (isLegalMove(move))
+                        allLegalMoves.push_back(move);
+                }
+            }
+        }
+    }
+
+    return allLegalMoves;
+}
+
+bool Board::isWhiteTurn() const {
+    return whiteTurn_;
+};
 
 void Board::makeMove(const Move& move) {
     resetLegalMoveHighlights();
@@ -329,7 +355,7 @@ bool Board::isCheckMate(bool isWhiteTurn) const {
     return true;
 }
 
-void Board::draw(sf::RenderWindow& window, int squareSize) {
+void Board::draw(sf::RenderWindow& window, int squareSize, Board& board) {
     static sf::Font font;
     static bool fontLoaded = false;
     if (!fontLoaded) {
@@ -476,5 +502,15 @@ void Board::draw(sf::RenderWindow& window, int squareSize) {
 
         window.draw(gameOverScreen);
         window.draw(checkMateMessage);
+    }
+    static Engine engine;
+    bool isCalculating = false;
+    if (!whiteTurn_ && isCalculating == false) {
+        isCalculating = true;
+        Move engineMove = engine.findBestMove(board, 3);
+        std::cout << "Making final move: " << engineMove.from.rank << engineMove.from.file << " to "
+                  << engineMove.to.rank << engineMove.to.file;
+        board.makeMove(engineMove);
+        isCalculating = false;
     }
 }

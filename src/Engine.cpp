@@ -1,5 +1,9 @@
 #include "Engine.h"
 
+#include <algorithm>
+#include <iostream>
+#include <limits>
+
 #include "Board.h"
 
 int Engine::evaluate(const Board::Position& position) {
@@ -41,7 +45,79 @@ int Engine::evaluate(const Board::Position& position) {
     return score;
 }
 
-Move Engine::minimax(Board::Position position, int depth, bool maximizingPlayer) {
+Move Engine::findBestMove(const Board& position, int depth) {
+    std::vector<Move> moves = position.getAllLegalMoves();
+    if (moves.empty())
+        return Move{};  // No move is available
+
+    bool enginePlaysWhite = position.isWhiteTurn();
+    int bestScore =
+        enginePlaysWhite ? std::numeric_limits<int>::min() : std::numeric_limits<int>::max();
+
+    Move bestMove = moves.front();
+
+    for (const Move& move : moves) {
+        Board nextPosition = position;
+        nextPosition.makeMove(move);
+
+        int score = minimax(nextPosition, depth - 1, !enginePlaysWhite);
+
+        if (enginePlaysWhite && score > bestScore) {
+            bestScore = score;
+            bestMove = move;
+        }
+
+        if (!enginePlaysWhite && score < bestScore) {
+            bestScore = score;
+            bestMove = move;
+        }
+    }
+
+    return bestMove;
+}
+
+int Engine::minimax(Board position, int depth, bool maximizingPlayer) const {
+    bool whiteToMove = position.isWhiteTurn();
+    int mateScore = 10000;
+
+    if (position.isCheckMate(whiteToMove)) {
+        return whiteToMove ? -mateScore : mateScore;
+    }
+
     if (depth == 0)
-        return Move{Square{0, 1}, Square{2, 3}};
+        return evaluate(position.pieces_);
+
+    std::vector<Move> moves = position.getAllLegalMoves();
+
+    // handling stalemate
+    if (moves.empty())
+        return 0;
+
+    if (maximizingPlayer) {
+        int bestScore = std::numeric_limits<int>::min();
+
+        for (const Move& move : moves) {
+            Board nextPosition = position;
+            nextPosition.makeMove(move);
+            std::cout << "Testing move from (" << move.from.rank << "," << move.from.file
+                      << ") to (" << move.to.rank << "," << move.to.file << ")";
+            int score = minimax(nextPosition, depth - 1, false);
+            bestScore = std::max(bestScore, score);
+        }
+
+        return bestScore;
+    }
+
+    int bestScore = std::numeric_limits<int>::max();
+
+    for (const Move& move : moves) {
+        Board nextPosition = position;
+        nextPosition.makeMove(move);
+        std::cout << "Testing move from (" << move.from.rank << "," << move.from.file << ") to ("
+                  << move.to.rank << "," << move.to.file << ")";
+        int score = minimax(nextPosition, depth - 1, true);
+        bestScore = std::min(bestScore, score);
+    }
+
+    return bestScore;
 }

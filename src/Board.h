@@ -25,12 +25,16 @@ class Board {
     void handleMousePressed(const sf::Vector2i& mousePosition, int squareSize);
     void handleMouseReleased(const sf::Vector2i& mousePosition, int squareSize);
     void handleMouseMoved(const sf::Vector2i& mousePosition);
-    void draw(sf::RenderWindow& window, int squareSize);
+    void draw(sf::RenderWindow& window, int squareSize, Board& board);
 
     const std::optional<Square>& selectedSquare() const;
     using Piece = char;
     using Position = std::array<std::array<Piece, 8>, 8>;
     Position pieces_{};
+    std::vector<Move> getAllLegalMoves() const;
+    void makeMove(const Move& move);
+    bool isWhiteTurn() const;
+    bool isCheckMate(bool isWhiteTurn) const;
 
    private:
     std::optional<Square> selected_;
@@ -48,8 +52,6 @@ class Board {
     bool isSquareHighlighted(const Square& square) const;
     bool isSquareAttacked(const Square& square, bool byWhite) const;
     bool isKingInCheck(bool white) const;
-    bool isCheckMate(bool isWhiteTurn) const;
-    void makeMove(const Move& move);
     void updateLegalMoveHighlights(const Square& from);
     void resetLegalMoveHighlights();
     void resetToStartingPosition();

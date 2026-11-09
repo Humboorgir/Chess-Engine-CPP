@@ -32,7 +32,7 @@ int main() {
         }
 
         window.clear(sf::Color::Black);
-        board.draw(window, squareSize);
+        board.draw(window, squareSize, board);
         window.display();
     }
 
