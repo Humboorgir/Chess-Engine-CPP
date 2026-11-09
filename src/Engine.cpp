@@ -1,6 +1,7 @@
 #include "Engine.h"
 
 #include <algorithm>
+#include <cctype>
 #include <iostream>
 #include <limits>
 
@@ -10,8 +11,12 @@ int Engine::evaluate(const Board::Position& position) {
     int score = 0;
     // position => white's winning
     // negative => black's winning
-    for (const auto& rank : position) {
-        for (char piece : rank) {
+    for (int rank = 0; rank < 8; ++rank) {
+        for (int file = 0; file < 8; ++file) {
+            char piece = position[rank][file];
+            if (piece == '\0')
+                continue;
+
             switch (piece) {
                 case 'P':
                     score += 100;
@@ -40,6 +45,22 @@ int Engine::evaluate(const Board::Position& position) {
                     score -= 900;
                     break;
             }
+            const bool isPieceWhite = std::isupper(static_cast<unsigned char>(piece));
+            const char pieceType =
+                static_cast<char>(std::toupper(static_cast<unsigned char>(piece)));
+            int bonus = 0;
+            if (pieceType == 'N' || pieceType == 'B') {
+                // The four central squares get the largest bonus; corners get none.
+                const int distanceFromCenter = std::abs(2 * file - 7) + std::abs(2 * rank - 7);
+                bonus += (14 - distanceFromCenter) * 2;
+            }
+
+            if (pieceType == 'P') {
+                const int advancement = isPieceWhite ? 6 - rank : rank - 1;
+                bonus += advancement * 4;
+            }
+
+            score += isPieceWhite ? bonus : -bonus;
         }
     }
     return score;
@@ -99,8 +120,8 @@ int Engine::minimax(Board position, int depth, bool maximizingPlayer) const {
         for (const Move& move : moves) {
             Board nextPosition = position;
             nextPosition.makeMove(move);
-            std::cout << "Testing move from (" << move.from.rank << "," << move.from.file
-                      << ") to (" << move.to.rank << "," << move.to.file << ")";
+            // std::cout << "Testing move from (" << move.from.rank << "," << move.from.file
+            //           << ") to (" << move.to.rank << "," << move.to.file << ")";
             int score = minimax(nextPosition, depth - 1, false);
             bestScore = std::max(bestScore, score);
         }
@@ -113,8 +134,8 @@ int Engine::minimax(Board position, int depth, bool maximizingPlayer) const {
     for (const Move& move : moves) {
         Board nextPosition = position;
         nextPosition.makeMove(move);
-        std::cout << "Testing move from (" << move.from.rank << "," << move.from.file << ") to ("
-                  << move.to.rank << "," << move.to.file << ")";
+        // std::cout << "Testing move from (" << move.from.rank << "," << move.from.file << ") to ("
+        //           << move.to.rank << "," << move.to.file << ")";
         int score = minimax(nextPosition, depth - 1, true);
         bestScore = std::min(bestScore, score);
     }

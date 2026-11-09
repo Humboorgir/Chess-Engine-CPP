@@ -168,7 +168,7 @@ std::vector<Move> Board::getAllLegalMoves() const {
 
             for (int toRank = 0; toRank < 8; toRank++) {
                 for (int toFile = 0; toFile < 8; toFile++) {
-                    Move move{Square{fromRank, fromFile}, Square{toRank, toFile}};
+                    Move move{Square{fromFile, fromRank}, Square{toFile, toRank}};
                     if (isLegalMove(move))
                         allLegalMoves.push_back(move);
                 }
@@ -507,7 +507,7 @@ void Board::draw(sf::RenderWindow& window, int squareSize, Board& board) {
     bool isCalculating = false;
     if (!whiteTurn_ && isCalculating == false) {
         isCalculating = true;
-        Move engineMove = engine.findBestMove(board, 3);
+        Move engineMove = engine.findBestMove(board, 4);
         std::cout << "Making final move: " << engineMove.from.rank << engineMove.from.file << " to "
                   << engineMove.to.rank << engineMove.to.file;
         board.makeMove(engineMove);
