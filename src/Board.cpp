@@ -507,7 +507,7 @@ void Board::draw(sf::RenderWindow& window, int squareSize, Board& board) {
     bool isCalculating = false;
     if (!whiteTurn_ && isCalculating == false) {
         isCalculating = true;
-        Move engineMove = engine.findBestMove(board, 4);
+        Move engineMove = engine.findBestMove(board, 5);
         std::cout << "Making final move: " << engineMove.from.rank << engineMove.from.file << " to "
                   << engineMove.to.rank << engineMove.to.file;
         board.makeMove(engineMove);

@@ -77,11 +77,14 @@ Move Engine::findBestMove(const Board& position, int depth) {
 
     Move bestMove = moves.front();
 
+    int alpha = std::numeric_limits<int>::min();
+    int beta = std::numeric_limits<int>::max();
+
     for (const Move& move : moves) {
         Board nextPosition = position;
         nextPosition.makeMove(move);
 
-        int score = minimax(nextPosition, depth - 1, !enginePlaysWhite);
+        int score = minimax(nextPosition, depth - 1, !enginePlaysWhite, alpha, beta);
 
         if (enginePlaysWhite && score > bestScore) {
             bestScore = score;
@@ -97,7 +100,7 @@ Move Engine::findBestMove(const Board& position, int depth) {
     return bestMove;
 }
 
-int Engine::minimax(Board position, int depth, bool maximizingPlayer) const {
+int Engine::minimax(Board position, int depth, bool maximizingPlayer, int alpha, int beta) const {
     bool whiteToMove = position.isWhiteTurn();
     int mateScore = 10000;
 
@@ -122,8 +125,12 @@ int Engine::minimax(Board position, int depth, bool maximizingPlayer) const {
             nextPosition.makeMove(move);
             // std::cout << "Testing move from (" << move.from.rank << "," << move.from.file
             //           << ") to (" << move.to.rank << "," << move.to.file << ")";
-            int score = minimax(nextPosition, depth - 1, false);
+            int score = minimax(nextPosition, depth - 1, false, alpha, beta);
             bestScore = std::max(bestScore, score);
+
+            alpha = std::max(alpha, bestScore);
+            if (alpha >= beta)
+                break;
         }
 
         return bestScore;
@@ -136,8 +143,12 @@ int Engine::minimax(Board position, int depth, bool maximizingPlayer) const {
         nextPosition.makeMove(move);
         // std::cout << "Testing move from (" << move.from.rank << "," << move.from.file << ") to ("
         //           << move.to.rank << "," << move.to.file << ")";
-        int score = minimax(nextPosition, depth - 1, true);
+        int score = minimax(nextPosition, depth - 1, true, alpha, beta);
         bestScore = std::min(bestScore, score);
+        beta = std::min(beta, bestScore);
+
+        if (alpha >= beta)
+            break;
     }
 
     return bestScore;
