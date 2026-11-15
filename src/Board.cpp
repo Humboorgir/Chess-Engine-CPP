@@ -11,8 +11,9 @@ bool Square::operator==(const Square& other) const {
     return file == other.file && rank == other.rank;
 }
 
-Board::Board() {
+Board::Board() : moveHistory_(std::make_shared<std::vector<PositionSnapshot>>()) {
     resetToStartingPosition();
+    moveHistory_->push_back(capturePosition());
 }
 
 void Board::resetToStartingPosition() {
@@ -21,6 +22,11 @@ void Board::resetToStartingPosition() {
     pieces_[1] = {'p', 'p', 'p', 'p', 'p', 'p', 'p', 'p'};
     pieces_[6] = {'P', 'P', 'P', 'P', 'P', 'P', 'P', 'P'};
     pieces_[7] = {'R', 'N', 'B', 'Q', 'K', 'B', 'N', 'R'};
+    whiteKingSideCastle_ = true;
+    whiteQueenSideCastle_ = true;
+    blackKingSideCastle_ = true;
+    blackQueenSideCastle_ = true;
+    lastMove_.reset();
 }
 
 char Board::pieceAt(const Square& square) const {
@@ -82,6 +88,38 @@ bool Board::isPathClear(const Square& from, const Square& to) const {
     return true;
 }
 
+bool Board::canCastle(bool white, bool kingSide) const {
+    const int homeRank = white ? 7 : 0;
+    const int rookFile = kingSide ? 7 : 0;
+    const char king = white ? 'K' : 'k';
+    const char rook = white ? 'R' : 'r';
+    const bool hasCastlingRight = white ? (kingSide ? whiteKingSideCastle_ : whiteQueenSideCastle_)
+                                        : (kingSide ? blackKingSideCastle_ : blackQueenSideCastle_);
+
+    if (!hasCastlingRight || pieces_[homeRank][4] != king || pieces_[homeRank][rookFile] != rook ||
+        isKingInCheck(white)) {
+        return false;
+    }
+
+    const int step = kingSide ? 1 : -1;
+    for (int file = 4 + step; file != rookFile; file += step) {
+        if (pieces_[homeRank][file] != '\0') {
+            return false;
+        }
+
+        if (kingSide || file != 1) {
+            Board transitPosition = *this;
+            transitPosition.pieces_[homeRank][4] = '\0';
+            transitPosition.pieces_[homeRank][file] = king;
+            if (transitPosition.isSquareAttacked(Square{file, homeRank}, !white)) {
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
+
 bool Board::isLegalMove(const Move& move) const {
     if (!isInside(move.from) || !isInside(move.to) || move.from == move.to) {
         return false;
@@ -140,7 +178,13 @@ bool Board::isLegalMove(const Move& move) const {
                 isPathClear(move.from, move.to);
             break;
         case 'K':
-            followsMovementRules = fileDistance <= 1 && rankDistance <= 1;
+            if (rankDistance == 0 && move.from.file == 4 &&
+                move.from.rank == (isWhitePiece(piece) ? 7 : 0) &&
+                (move.to.file == 2 || move.to.file == 6)) {
+                followsMovementRules = canCastle(isWhitePiece(piece), move.to.file == 6);
+            } else {
+                followsMovementRules = fileDistance <= 1 && rankDistance <= 1;
+            }
             break;
         default:
             return false;
@@ -154,23 +198,90 @@ bool Board::isLegalMove(const Move& move) const {
     // Suppose your king is NOT in check, making a move CANNOT put your king inside check.
     bool movingWhite = isWhitePiece(piece);
     Board boardAfterMove = *this;
-    boardAfterMove.makeMove(move);
+    boardAfterMove.applyMove(move);
     return !boardAfterMove.isKingInCheck(movingWhite);
 }
 
 std::vector<Move> Board::getAllLegalMoves() const {
-    std::vector<Move> allLegalMoves{};
+    std::vector<Move> allLegalMoves;
+    allLegalMoves.reserve(64);
+
+    auto considerMove = [this, &allLegalMoves](const Square& from, const Square& to) {
+        Move move{from, to};
+        if (isLegalMove(move))
+            allLegalMoves.push_back(move);
+    };
+
     for (int fromRank = 0; fromRank < 8; fromRank++) {
         for (int fromFile = 0; fromFile < 8; fromFile++) {
             char piece = pieces_[fromRank][fromFile];
             if (piece == '\0' || isWhitePiece(piece) != whiteTurn_)
                 continue;
 
-            for (int toRank = 0; toRank < 8; toRank++) {
-                for (int toFile = 0; toFile < 8; toFile++) {
-                    Move move{Square{fromFile, fromRank}, Square{toFile, toRank}};
-                    if (isLegalMove(move))
-                        allLegalMoves.push_back(move);
+            const Square from{fromFile, fromRank};
+            const char type = static_cast<char>(std::toupper(static_cast<unsigned char>(piece)));
+
+            if (type == 'P') {
+                const int direction = whiteTurn_ ? -1 : 1;
+                const int nextRank = fromRank + direction;
+                if (nextRank >= 0 && nextRank < 8 && pieces_[nextRank][fromFile] == '\0') {
+                    considerMove(from, Square{fromFile, nextRank});
+
+                    const int startRank = whiteTurn_ ? 6 : 1;
+                    const int doubleRank = fromRank + 2 * direction;
+                    if (fromRank == startRank && pieces_[doubleRank][fromFile] == '\0')
+                        considerMove(from, Square{fromFile, doubleRank});
+                }
+
+                for (int fileOffset : {-1, 1}) {
+                    const int targetFile = fromFile + fileOffset;
+                    if (targetFile >= 0 && targetFile < 8 && nextRank >= 0 && nextRank < 8 &&
+                        pieces_[nextRank][targetFile] != '\0') {
+                        considerMove(from, Square{targetFile, nextRank});
+                    }
+                }
+                continue;
+            }
+
+            if (type == 'N' || type == 'K') {
+                static constexpr int knightOffsets[8][2] = {
+                    {1, 2}, {2, 1}, {2, -1}, {1, -2}, {-1, -2}, {-2, -1}, {-2, 1}, {-1, 2}};
+                static constexpr int kingOffsets[8][2] = {
+                    {1, 1}, {1, 0}, {1, -1}, {0, 1}, {0, -1}, {-1, 1}, {-1, 0}, {-1, -1}};
+                const int (*offsets)[2] = type == 'N' ? knightOffsets : kingOffsets;
+                for (int index = 0; index < 8; ++index) {
+                    Square to{fromFile + offsets[index][0], fromRank + offsets[index][1]};
+                    if (isInside(to))
+                        considerMove(from, to);
+                }
+
+                const int homeRank = whiteTurn_ ? 7 : 0;
+                if (type == 'K' && fromFile == 4 && fromRank == homeRank) {
+                    considerMove(from, Square{6, homeRank});
+                    considerMove(from, Square{2, homeRank});
+                }
+                continue;
+            }
+
+            if (type != 'B' && type != 'R' && type != 'Q')
+                continue;
+
+            static constexpr int directions[8][2] = {
+                {1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
+            const int firstDirection = type == 'B' ? 4 : 0;
+            const int lastDirection = type == 'R' ? 4 : 8;
+            for (int direction = firstDirection; direction < lastDirection; ++direction) {
+                for (int distance = 1; distance < 8; ++distance) {
+                    Square to{fromFile + directions[direction][0] * distance,
+                              fromRank + directions[direction][1] * distance};
+                    if (!isInside(to))
+                        break;
+
+                    const char target = pieceAt(to);
+                    if (target == '\0' || isWhitePiece(target) != whiteTurn_)
+                        considerMove(from, to);
+                    if (target != '\0')
+                        break;
                 }
             }
         }
@@ -184,19 +295,115 @@ bool Board::isWhiteTurn() const {
 };
 
 void Board::makeMove(const Move& move) {
+    applyMove(move);
+
+    if (!moveHistory_.unique()) {
+        moveHistory_ = std::make_shared<std::vector<PositionSnapshot>>(*moveHistory_);
+    }
+
+    moveHistory_->resize(historyIndex_ + 1);
+    moveHistory_->push_back(capturePosition());
+    historyIndex_ = moveHistory_->size() - 1;
+}
+
+void Board::applyMove(const Move& move) {
     resetLegalMoveHighlights();
     char piece = pieces_[move.from.rank][move.from.file];
+    char capturedPiece = pieces_[move.to.rank][move.to.file];
+    const bool isCastle = (piece == 'K' || piece == 'k') && move.from.file == 4 &&
+                          move.from.rank == move.to.rank &&
+                          std::abs(move.to.file - move.from.file) == 2;
+
+    if (piece == 'K') {
+        whiteKingSideCastle_ = false;
+        whiteQueenSideCastle_ = false;
+    } else if (piece == 'k') {
+        blackKingSideCastle_ = false;
+        blackQueenSideCastle_ = false;
+    } else if (piece == 'R') {
+        if (move.from == Square{0, 7})
+            whiteQueenSideCastle_ = false;
+        else if (move.from == Square{7, 7})
+            whiteKingSideCastle_ = false;
+    } else if (piece == 'r') {
+        if (move.from == Square{0, 0})
+            blackQueenSideCastle_ = false;
+        else if (move.from == Square{7, 0})
+            blackKingSideCastle_ = false;
+    }
+
+    if (capturedPiece == 'R') {
+        if (move.to == Square{0, 7})
+            whiteQueenSideCastle_ = false;
+        else if (move.to == Square{7, 7})
+            whiteKingSideCastle_ = false;
+    } else if (capturedPiece == 'r') {
+        if (move.to == Square{0, 0})
+            blackQueenSideCastle_ = false;
+        else if (move.to == Square{7, 0})
+            blackKingSideCastle_ = false;
+    }
+
     pieces_[move.from.rank][move.from.file] = '\0';
     pieces_[move.to.rank][move.to.file] = piece;
+
+    if (isCastle) {
+        const int rookFromFile = move.to.file == 6 ? 7 : 0;
+        const int rookToFile = move.to.file == 6 ? 5 : 3;
+        pieces_[move.from.rank][rookToFile] = pieces_[move.from.rank][rookFromFile];
+        pieces_[move.from.rank][rookFromFile] = '\0';
+    }
 
     if (piece == 'P' && move.to.rank == 0)
         pieces_[move.to.rank][move.to.file] = 'Q';
     if (piece == 'p' && move.to.rank == 7)
         pieces_[move.to.rank][move.to.file] = 'q';
     whiteTurn_ = !whiteTurn_;
+    lastMove_ = move;
+}
+
+Board::PositionSnapshot Board::capturePosition() const {
+    return PositionSnapshot{pieces_,
+                            whiteTurn_,
+                            whiteKingSideCastle_,
+                            whiteQueenSideCastle_,
+                            blackKingSideCastle_,
+                            blackQueenSideCastle_,
+                            lastMove_};
+}
+
+void Board::restorePosition(const PositionSnapshot& snapshot) {
+    pieces_ = snapshot.pieces;
+    whiteTurn_ = snapshot.whiteTurn;
+    whiteKingSideCastle_ = snapshot.whiteKingSideCastle;
+    whiteQueenSideCastle_ = snapshot.whiteQueenSideCastle;
+    blackKingSideCastle_ = snapshot.blackKingSideCastle;
+    blackQueenSideCastle_ = snapshot.blackQueenSideCastle;
+    lastMove_ = snapshot.lastMove;
+    selected_.reset();
+    dragged_.reset();
+    dragging_ = false;
+    resetLegalMoveHighlights();
+}
+
+bool Board::isAtLatestMove() const {
+    return historyIndex_ + 1 == moveHistory_->size();
+}
+
+void Board::handleKeyPressed(sf::Keyboard::Key key) {
+    if (key == sf::Keyboard::Left && historyIndex_ > 0) {
+        --historyIndex_;
+        restorePosition((*moveHistory_)[historyIndex_]);
+    } else if (key == sf::Keyboard::Right && !isAtLatestMove()) {
+        ++historyIndex_;
+        restorePosition((*moveHistory_)[historyIndex_]);
+    }
 }
 
 void Board::handleMousePressed(const sf::Vector2i& mousePosition, int squareSize) {
+    if (!isAtLatestMove())
+        return;
+
     Square square{mousePosition.x / squareSize, mousePosition.y / squareSize};
     if (!isInside(square))
         return;
@@ -237,7 +444,7 @@ void Board::resetLegalMoveHighlights() {
 }
 
 void Board::handleMouseReleased(const sf::Vector2i& mousePosition, int squareSize) {
-    if (!dragging_)
+    if (!isAtLatestMove() || !dragging_)
         return;
 
     Square target{mousePosition.x / squareSize, mousePosition.y / squareSize};
@@ -257,6 +464,10 @@ const std::optional<Square>& Board::selectedSquare() const {
     return selected_;
 }
 
+const std::optional<Move>& Board::lastMove() const {
+    return lastMove_;
+}
+
 bool Board::isSquareHighlighted(const Square& square) const {
     for (const Square& highlight : legalMoveHighlights_) {
         if (highlight == square)
@@ -264,6 +475,24 @@ bool Board::isSquareHighlighted(const Square& square) const {
     };
 
     return false;
+}
+
+bool Board::isLastMoveSquare(const Square& square) const {
+    if (!lastMove_)
+        return false;
+
+    if (square == lastMove_->from || square == lastMove_->to)
+        return true;
+
+    const bool isCastle = lastMove_->from.file == 4 && lastMove_->from.rank == lastMove_->to.rank &&
+                          std::abs(lastMove_->to.file - lastMove_->from.file) == 2;
+    if (!isCastle)
+        return false;
+
+    const int rookFromFile = lastMove_->to.file == 6 ? 7 : 0;
+    const int rookToFile = lastMove_->to.file == 6 ? 5 : 3;
+    return square == Square{rookFromFile, lastMove_->from.rank} ||
+           square == Square{rookToFile, lastMove_->from.rank};
 }
 
 bool Board::isSquareAttacked(const Square& square, bool byWhite) const {
@@ -416,6 +645,10 @@ void Board::draw(sf::RenderWindow& window, int squareSize, Board& board) {
             square.setFillColor((rank + file) % 2 == 0 ? sf::Color(238, 238, 210)
                                                        : sf::Color(118, 150, 86));
             char piece = pieces_[rank][file];
+            if (isLastMoveSquare(Square{file, rank}))
+                square.setFillColor((rank + file) % 2 == 0 ? sf::Color(246, 246, 130)
+                                                           : sf::Color(186, 202, 68));
+
             if ((piece == 'K' && whiteKingInCheck) || (piece == 'k' && blackKingInCheck))
                 square.setFillColor(sf::Color(246, 246, 130));
 
@@ -504,13 +737,12 @@ void Board::draw(sf::RenderWindow& window, int squareSize, Board& board) {
         window.draw(checkMateMessage);
     }
     static Engine engine;
-    bool isCalculating = false;
-    if (!whiteTurn_ && isCalculating == false) {
-        isCalculating = true;
-        Move engineMove = engine.findBestMove(board, 5);
-        std::cout << "Making final move: " << engineMove.from.rank << engineMove.from.file << " to "
-                  << engineMove.to.rank << engineMove.to.file;
-        board.makeMove(engineMove);
-        isCalculating = false;
+    if (!whiteTurn_ && isAtLatestMove()) {
+        Move engineMove = engine.findBestMove(board, 6);
+        if (isLegalMove(engineMove)) {
+            std::cout << "Making final move: " << engineMove.from.rank << engineMove.from.file
+                      << " to " << engineMove.to.rank << engineMove.to.file;
+            board.makeMove(engineMove);
+        }
     }
 }

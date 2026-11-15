@@ -20,6 +20,8 @@ int main() {
         while (window.pollEvent(event)) {
             if (event.type == sf::Event::Closed) {
                 window.close();
+            } else if (event.type == sf::Event::KeyPressed) {
+                board.handleKeyPressed(event.key.code);
             } else if (event.type == sf::Event::MouseButtonPressed &&
                        event.mouseButton.button == sf::Mouse::Left) {
                 board.handleMousePressed(sf::Mouse::getPosition(window), squareSize);
